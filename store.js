@@ -24,6 +24,8 @@ async function firebaseStore(cfg, crew) {
   await signInAnonymously(getAuth(app));
   const db = fs.getFirestore(app);
   const col = fs.collection(db, 'crews', crew, 'missions');
+  const pcol = fs.collection(db, 'crews', crew, 'places');
+  const local = localPlaces(crew);
   return {
     mode: 'firebase',
     subscribe(cb, onErr) {
@@ -36,6 +38,30 @@ async function firebaseStore(cfg, crew) {
     add: async m => (await fs.addDoc(col, { ...m, createdAt: Date.now() })).id,
     update: (id, patch) => fs.updateDoc(fs.doc(col, id), patch),
     remove: id => fs.deleteDoc(fs.doc(col, id)),
+    // Saved places are shared by the crew. If the Firestore rules don't allow
+    // them yet, fall back to keeping them on this phone only.
+    placesShared: true,
+    subscribePlaces(cb) {
+      const api = this;
+      return fs.onSnapshot(pcol,
+        snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+        () => { api.placesShared = false; api.addPlace = local.addPlace; api.updatePlace = local.updatePlace; api.removePlace = local.removePlace; local.subscribePlaces(cb); });
+    },
+    addPlace: async p => (await fs.addDoc(pcol, { ...p, createdAt: Date.now() })).id,
+    updatePlace: (id, patch) => fs.updateDoc(fs.doc(pcol, id), patch),
+    removePlace: id => fs.deleteDoc(fs.doc(pcol, id)),
+  };
+}
+
+function localPlaces(crew) {
+  const key = 'sidemissions.places.' + crew, subs = new Set();
+  const read = () => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } };
+  const write = l => { try { localStorage.setItem(key, JSON.stringify(l)); } catch {} subs.forEach(cb => cb(l)); };
+  return {
+    subscribePlaces(cb) { subs.add(cb); setTimeout(() => cb(read())); },
+    async addPlace(p) { const id = Math.random().toString(36).slice(2, 10); write(read().concat({ ...p, id, createdAt: Date.now() })); return id; },
+    async updatePlace(id, patch) { write(read().map(p => p.id === id ? { ...p, ...patch } : p)); },
+    async removePlace(id) { write(read().filter(p => p.id !== id)); },
   };
 }
 
@@ -53,6 +79,8 @@ function localStore(crew) {
   };
   window.addEventListener('storage', e => { if (e.key === key) emit(); });
   return {
+    ...localPlaces(crew),
+    placesShared: false,
     mode: 'local',
     subscribe(cb) { subs.add(cb); setTimeout(() => cb(read().sort((a, b) => b.createdAt - a.createdAt))); return () => subs.delete(cb); },
     async add(m) { const list = read(), id = Math.random().toString(36).slice(2, 10); list.push({ ...m, id, createdAt: Date.now() }); write(list); return id; },

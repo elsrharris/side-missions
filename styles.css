@@ -184,3 +184,19 @@ h3.sub{font-size:22px;margin:22px 0 8px}
 :root[data-skin=neon]{--navy:#0c0c14;--card:#17172a;--card2:#22223b;--pink:#c6ff3d;--pinksoft:#e6ff9e;--mapf:grayscale(1) invert(.9) sepia(.3) hue-rotate(180deg) saturate(1.2) brightness(.95)}
 .alert-pill{position:fixed;top:calc(64px + var(--safe-t));right:10px;z-index:501;border:0;border-radius:999px;background:var(--pink);color:#1a0d16;font-weight:700;padding:8px 14px;min-height:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .alert-pill:not([hidden])+.banner{top:calc(112px + var(--safe-t))}
+
+/* saved places */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:40px;font-weight:600;font-size:15px}
+.chip svg{width:16px;height:16px;fill:none;stroke:var(--pinksoft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip.home{border-color:var(--pink)}
+.chip.add{border-style:dashed;color:var(--mute)}
+.chip.on{background:var(--pink);color:#1a0d16;border-color:var(--pink)}
+.chip.on svg{stroke:#1a0d16}
+.save-place{margin-top:8px}
+.save-place span{display:flex;gap:8px}
+.place-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.place-list li{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:8px;padding:6px 6px 6px 12px}
+.place-list li input{flex:1;padding:8px 10px}
+.place-list li .btn{flex:none}
+.place-list .empty{background:none;padding:4px 0;color:var(--mute)}

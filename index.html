@@ -77,11 +77,16 @@
     <div id="iconPick" class="icon-pick"></div>
     <label>Heart reward</label>
     <div class="stepper"><button type="button" id="hMinus" aria-label="Fewer hearts">−</button><output id="hVal">3</output><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><button type="button" id="hPlus" aria-label="More hearts">+</button></div>
-    <label for="fSearch">Location <span class="hint">(search, or tap the map)</span></label>
+    <label>Location <span class="hint">(a saved place, a search, or tap the map)</span></label>
+    <div id="placeChips" class="chips"></div>
     <div class="search-row"><input id="fSearch" placeholder="Hudson Street, a shop name, a postcode…"><button type="button" id="fFind" class="btn small">Find</button></div>
     <ul id="fResults" class="results" hidden></ul>
     <div id="pickMap" class="pick-map"></div>
     <div class="place-row"><input id="fPlace" maxlength="60" placeholder="Place name shown on the mission"><button type="button" id="fClear" class="btn small ghost">No location</button></div>
+    <div id="savePlaceRow" class="save-place" hidden>
+      <button type="button" id="savePlaceBtn" class="btn small ghost">☆ Save this place</button>
+      <span id="savePlaceForm" hidden><input id="spName" maxlength="30" placeholder="Name, e.g. Home, Gym, Mum's"><button type="button" id="spSave" class="btn small primary">Save</button></span>
+    </div>
     <p id="fErr" class="err" hidden></p>
     <button class="btn primary wide" type="submit" id="fSend">Send mission</button>
   </form>
@@ -99,6 +104,9 @@
     <label for="meName">Your name</label>
     <input id="meName" maxlength="20">
     <button class="btn primary wide" id="saveName">Save name</button>
+    <h3 class="sub">Saved places</h3>
+    <p class="hint">Save places from the New mission screen. Anything called “Home” is always shown first.</p>
+    <ul id="placeList" class="place-list"></ul>
     <button class="btn ghost wide" id="leaveCrew">Leave this crew</button>
   </div>
 </div>

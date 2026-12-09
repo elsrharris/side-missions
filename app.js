@@ -29,6 +29,7 @@ try { applySkin(localStorage.getItem(SKIN_KEY)); } catch {}
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 
 let profile = loadProfile();
+let places = [];
 let store, missions = [], seen = null, tab = 'open', selected = null;
 let map, markers = new Map(), meMarker = null, myPos = null;
 
@@ -77,6 +78,7 @@ async function start() {
   store.subscribe(onMissions, err => {
     $('#list').innerHTML = `<p class="empty">Couldn't load missions: ${esc(err.message)}</p>`;
   });
+  store.subscribePlaces(list => { places = list; renderPlaces(); });
   watchLocation();
   bindUI();
   initPush();
@@ -269,6 +271,7 @@ function openNew(m) {
   m = m && m.id ? m : null;
   editing = m ? m.id : null;
   $('#newForm').reset(); hearts = m ? Number(m.hearts) || 3 : 3; icon = m ? m.icon || 'star' : 'coffee'; pick = null;
+  chosenPlace = null; renderPlaces(); updateSaveRow();
   $('#newModal h2').textContent = m ? 'Edit mission' : 'New mission';
   $('#fSend').textContent = m ? 'Save changes' : 'Send mission';
   if (m) { $('#fTitle').value = m.title || ''; $('#fNote').value = m.note || ''; $('#fPlace').value = m.place || ''; }
@@ -280,7 +283,7 @@ function openNew(m) {
   if (!pickMap) {
     pickMap = L.map('pickMap', { zoomControl: false, attributionControl: false }).setView(c, 15);
     tileLayer().addTo(pickMap);
-    pickMap.on('click', e => setPick(e.latlng.lat, e.latlng.lng, null));
+    pickMap.on('click', e => { if (chosenPlace) $('#fPlace').value = ''; setPick(e.latlng.lat, e.latlng.lng, null); });
   } else pickMap.setView(c, 15);
   if (pickMarker) { pickMarker.remove(); pickMarker = null; }
   setTimeout(() => {
@@ -289,8 +292,10 @@ function openNew(m) {
   }, 50);
   $('#fTitle').focus();
 }
-function setPick(lat, lng, label) {
+function setPick(lat, lng, label, placeId) {
   pick = { lat, lng };
+  chosenPlace = placeId || null;
+  renderPlaces(); updateSaveRow();
   const icn = pickIcon();
   if (!pickMarker) pickMarker = L.marker([lat, lng], { icon: icn }).addTo(pickMap); else pickMarker.setLatLng([lat, lng]).setIcon(icn);
   pickMap.panTo([lat, lng]);
@@ -369,6 +374,31 @@ async function sendMission(e) {
   } catch (err) {
     $('#fErr').textContent = `Couldn't send: ${err.message}`; $('#fErr').hidden = false;
   } finally { $('#fSend').disabled = false; }
+}
+
+/* ---------- saved places ---------- */
+const HOME_SVG = '<svg viewBox="0 0 24 24">' + ICONS.home + '</svg>';
+const PIN_SVG = '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+const isHome = p => /^home$/i.test(String(p.name || '').trim());
+const sortedPlaces = () => places.slice().sort((a, b) => (isHome(b) - isHome(a)) || String(a.name).localeCompare(String(b.name)));
+let chosenPlace = null;
+
+function renderPlaces() {
+  const chips = $('#placeChips');
+  if (chips) {
+    const list = sortedPlaces();
+    chips.innerHTML = list.map(p => `<button type="button" class="chip${isHome(p) ? ' home' : ''}${p.id === chosenPlace ? ' on' : ''}" data-place="${esc(p.id)}">${isHome(p) ? HOME_SVG : PIN_SVG}${esc(p.name)}</button>`).join('') +
+      (list.some(isHome) ? '' : '<button type="button" class="chip add" data-sethome="1">+ Set Home</button>');
+  }
+  const ul = $('#placeList');
+  if (ul) ul.innerHTML = places.length ? sortedPlaces().map(p => `<li data-id="${esc(p.id)}"><input value="${esc(p.name)}" maxlength="30" aria-label="Place name"><button class="btn small" data-pact="rename">Save</button><button class="btn small ghost" data-pact="del">Delete</button></li>`).join('')
+    : '<li class="empty">No saved places yet.</li>';
+  if (!store?.placesShared && ul) ul.insertAdjacentHTML('beforeend', '<li class="empty">Saved on this phone only for now.</li>');
+}
+function updateSaveRow() {
+  $('#savePlaceRow').hidden = !pick;
+  $('#savePlaceForm').hidden = true;
+  $('#savePlaceBtn').hidden = false;
 }
 
 /* ---------- rewards ---------- */
@@ -487,7 +517,52 @@ function bindUI() {
   $('#hPlus').onclick = () => { hearts = Math.min(99, hearts + 1); $('#hVal').textContent = hearts; };
   $('#fFind').onclick = runSearch;
   $('#fSearch').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } };
-  $('#fClear').onclick = () => { pick = null; $('#fPlace').value = ''; if (pickMarker) { pickMarker.remove(); pickMarker = null; } };
+  $('#fClear').onclick = () => { pick = null; chosenPlace = null; $('#fPlace').value = ''; if (pickMarker) { pickMarker.remove(); pickMarker = null; } renderPlaces(); updateSaveRow(); };
+  $('#placeChips').onclick = e => {
+    const c = e.target.closest('[data-place]');
+    if (c) {
+      const p = places.find(x => x.id === c.dataset.place); if (!p) return;
+      $('#fPlace').value = p.name;
+      setPick(p.lat, p.lng, p.name, p.id);
+      pickMap.setView([p.lat, p.lng], 16);
+      return;
+    }
+    if (e.target.closest('[data-sethome]')) {
+      if (pick) { $('#savePlaceBtn').click(); $('#spName').value = 'Home'; }
+      else { $('#fErr').textContent = 'Search for your home or tap it on the map first, then tap “Set Home” again.'; $('#fErr').hidden = false; $('#fSearch').focus(); }
+    }
+  };
+  $('#savePlaceBtn').onclick = () => {
+    $('#savePlaceBtn').hidden = true; $('#savePlaceForm').hidden = false;
+    $('#spName').value = $('#fPlace').value.trim().slice(0, 30); $('#spName').focus();
+  };
+  $('#spName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#spSave').click(); } };
+  $('#spSave').onclick = async () => {
+    const name = $('#spName').value.trim();
+    if (!name || !pick) return;
+    $('#fErr').hidden = true;
+    try {
+      const existing = places.find(p => p.name.trim().toLowerCase() === name.toLowerCase());
+      let id;
+      if (existing) { await store.updatePlace(existing.id, { lat: pick.lat, lng: pick.lng }); id = existing.id; }
+      else id = await store.addPlace({ name, lat: pick.lat, lng: pick.lng, by: profile.name });
+      chosenPlace = id;
+      if (!$('#fPlace').value.trim()) $('#fPlace').value = name;
+      updateSaveRow(); $('#savePlaceBtn').textContent = '✓ Saved'; setTimeout(() => $('#savePlaceBtn').textContent = '☆ Save this place', 2000);
+      renderPlaces();
+    } catch (err) { $('#fErr').textContent = `Couldn't save the place: ${err.message}`; $('#fErr').hidden = false; }
+  };
+  $('#placeList').onclick = async e => {
+    const b = e.target.closest('[data-pact]'); if (!b) return;
+    const li = b.closest('li'), id = li.dataset.id;
+    if (b.dataset.pact === 'rename') {
+      const n = li.querySelector('input').value.trim(); if (!n) return;
+      await store.updatePlace(id, { name: n.slice(0, 30) }); b.textContent = '✓';
+    } else {
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Sure?'; return; }
+      await store.removePlace(id);
+    }
+  };
   $('#newForm').onsubmit = sendMission;
 
   $('#meBtn').onclick = () => {

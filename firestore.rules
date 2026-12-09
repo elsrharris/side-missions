@@ -11,5 +11,13 @@ service cloud.firestore {
         && request.resource.data.hearts >= 1 && request.resource.data.hearts <= 99;
       allow delete: if request.auth != null && crew.size() >= 6;
     }
+    // Saved places (Home, Gym, ...) shared by the crew.
+    match /crews/{crew}/places/{placeId} {
+      allow read, delete: if request.auth != null && crew.size() >= 6;
+      allow create, update: if request.auth != null && crew.size() >= 6
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30
+        && request.resource.data.lat is number && request.resource.data.lng is number;
+    }
   }
 }
