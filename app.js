@@ -1,4 +1,5 @@
 import { createStore } from './store.js';
+import { progress, leaderboard, unlockAudio, playNewMission, playComplete } from './rewards.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,6 +19,14 @@ const ICONS = {
 };
 const HEART = '<path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/>';
 const PINI = '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+
+const SKIN_KEY = 'sidemissions.skin';
+function applySkin(id) {
+  if (!id || id === 'dusk') delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = id;
+  try { localStorage.setItem(SKIN_KEY, id || 'dusk'); } catch {}
+}
+try { applySkin(localStorage.getItem(SKIN_KEY)); } catch {}
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
 
 let profile = loadProfile();
 let store, missions = [], seen = null, tab = 'open', selected = null;
@@ -185,7 +194,8 @@ function render() {
   const done = missions.filter(m => m.status === 'done');
   $('#cntOpen').textContent = open.length;
   $('#cntDone').textContent = done.length;
-  $('#heartCount').textContent = done.filter(m => m.doneBy === profile.name).reduce((s, m) => s + (Number(m.hearts) || 0), 0);
+  $('#heartCount').textContent = progress(missions, profile.name).hearts;
+  if (!$('#rewardsModal').hidden) renderRewards();
   const show = tab === 'open' ? open : done;
   $('#list').innerHTML = show.length ? show.map(m => cardHTML(m)).join('')
     : `<p class="empty">${tab === 'open' ? 'No active missions. Tap “New mission” to send one.' : 'Nothing completed yet.'}</p>`;
@@ -222,6 +232,11 @@ async function act(id, what, btn) {
 function alertInline(err) { console.error(err); showToastText(`Something went wrong: ${err.message}`); }
 
 function celebrate(m) {
+  const before = progress(missions, profile.name).rank;
+  const after = progress(missions.map(x => x.id === m.id ? { ...x, status: 'done', doneBy: profile.name, doneAt: Date.now() } : x), profile.name).rank;
+  $('#winRank').hidden = before.name === after.name;
+  $('#winRank').textContent = `Rank up: ${after.name}`;
+  playComplete();
   $('#winSub').textContent = m.title;
   $('#winHearts').innerHTML = `+${Number(m.hearts) || 1} <svg viewBox="0 0 24 24" style="width:30px;height:30px;fill:currentColor;vertical-align:-3px">${HEART}</svg>`;
   $('#win').hidden = false;
@@ -234,6 +249,7 @@ function showToast(m) {
   const t = $('#toast');
   t.innerHTML = cardHTML(m, { toast: true });
   t.hidden = false;
+  playNewMission();
   navigator.vibrate?.([80, 60, 80]);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.hidden = true, 7000);
@@ -354,6 +370,26 @@ async function sendMission(e) {
   } finally { $('#fSend').disabled = false; }
 }
 
+/* ---------- rewards ---------- */
+function renderRewards() {
+  const p = progress(missions, profile.name);
+  $('#rkName').textContent = p.rank.name;
+  $('#rkHearts').textContent = p.hearts;
+  const lo = p.rank.at, hi = p.next ? p.next.at : p.hearts || 1;
+  $('#rkBar').style.width = (p.next ? Math.min(100, (p.hearts - lo) / (hi - lo) * 100) : 100) + '%';
+  $('#rkNext').textContent = p.next ? `${p.next.at - p.hearts} more hearts to reach ${p.next.name}` : 'Top rank reached. Legendary.';
+  $('#badges').innerHTML = p.badges.map(b => `<div class="badge${b.got ? '' : ' locked'}"><span class="medal">${b.got ? '★' : '?'}</span><span><b>${esc(b.name)}</b><small>${esc(b.how)}</small></span></div>`).join('');
+  const cur = document.documentElement.dataset.skin || 'dusk';
+  $('#themes').innerHTML = p.themes.map(t => `<button type="button" data-skin="${t.id}" class="${t.id === cur ? 'on' : ''}" ${t.open ? '' : 'disabled'}>
+    <span class="sw" style="background:linear-gradient(135deg,${t.sw[0]} 50%,${t.sw[1]} 50%)"></span>${esc(t.name)}${t.open ? '' : ` · ${t.at} ♥`}</button>`).join('');
+  const lb = leaderboard(missions);
+  $('#board').innerHTML = lb.length ? lb.map(([n, h]) => `<li>${esc(n)}: <b>${h} ♥</b></li>`).join('') : '<li>No missions completed yet.</li>';
+  renderPushBox();
+}
+function renderPushBox() {
+  $('#pushBox').innerHTML = '<p class="push-state">Phone notifications are coming soon. While the app is open, new missions pop up with a sound.</p>';
+}
+
 /* ---------- UI wiring ---------- */
 function setTab() { document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); }
 
@@ -367,6 +403,11 @@ function bindUI() {
     if (card) select(card.dataset.id);
   };
   $('#newBtn').onclick = openNew;
+  $('#heartsBtn').onclick = () => { renderRewards(); $('#rewardsModal').hidden = false; };
+  $('#themes').onclick = e => {
+    const b = e.target.closest('[data-skin]'); if (!b || b.disabled) return;
+    applySkin(b.dataset.skin); renderRewards();
+  };
   $('#locBtn').onclick = () => myPos ? map.flyTo(myPos, 16, { duration: .6 }) : fitAll();
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').hidden = true);
   document.querySelectorAll('.modal').forEach(md => md.addEventListener('click', e => { if (e.target === md) md.hidden = true; }));

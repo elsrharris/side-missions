@@ -41,7 +41,7 @@
 
   <header class="topbar">
     <div class="brand">Side Missions</div>
-    <div class="hearts" title="Hearts you've earned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><b id="heartCount">0</b></div>
+    <button id="heartsBtn" class="hearts" aria-label="Your hearts, rank and rewards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><b id="heartCount">0</b></button>
     <button id="meBtn" class="avatar" aria-label="Profile and crew settings">?</button>
   </header>
 
@@ -100,12 +100,35 @@
   </div>
 </div>
 
+<!-- Rewards -->
+<div id="rewardsModal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Your rewards</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="rank">
+      <div class="rank-name" id="rkName">Rookie</div>
+      <div class="rank-hearts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><b id="rkHearts">0</b> hearts earned</div>
+      <div class="bar"><i id="rkBar"></i></div>
+      <div class="rank-next" id="rkNext"></div>
+    </div>
+    <h3 class="sub">Badges</h3>
+    <div id="badges" class="badges"></div>
+    <h3 class="sub">Themes</h3>
+    <p class="hint">Unlock new colours as you earn hearts. Your pick is saved on this phone.</p>
+    <div id="themes" class="themes"></div>
+    <h3 class="sub">Crew scoreboard</h3>
+    <ol id="board" class="board"></ol>
+    <h3 class="sub">Notifications</h3>
+    <div id="pushBox"></div>
+  </div>
+</div>
+
 <!-- Mission complete -->
 <div id="win" class="win" hidden>
   <div class="win-inner">
     <div class="win-title">Mission complete</div>
     <div class="win-sub" id="winSub"></div>
     <div class="win-hearts" id="winHearts"></div>
+    <div class="win-rank" id="winRank" hidden></div>
   </div>
 </div>
 

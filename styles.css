@@ -41,7 +41,7 @@ label{display:block;font-weight:600;font-size:14px;color:var(--mute);margin:14px
 
 /* map */
 #map{position:fixed;inset:0;background:#c9cbe6}
-.leaflet-tile-pane{filter:grayscale(1) sepia(.3) hue-rotate(200deg) saturate(1.8) brightness(1.03) contrast(.95)}
+.leaflet-tile-pane{filter:var(--mapf,grayscale(1) sepia(.3) hue-rotate(200deg) saturate(1.8) brightness(1.03) contrast(.95))}
 .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
 .leaflet-control-zoom{display:none}
 
@@ -148,3 +148,37 @@ label{display:block;font-weight:600;font-size:14px;color:var(--mute);margin:14px
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 a.btn{color:inherit}
 .place-row .btn{flex:none;white-space:nowrap}
+
+/* rewards */
+.hearts{border:0;color:var(--ink);min-height:44px}
+.rank{background:var(--card);border-top:3px solid var(--pink);padding:14px;margin-top:8px}
+.rank-name{font:800 40px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--pinksoft)}
+.rank-hearts{display:flex;align-items:center;gap:6px;margin-top:6px}
+.rank-hearts svg{width:18px;height:18px;fill:var(--pink)}
+.bar{height:10px;background:#0006;border-radius:99px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pink);border-radius:99px;width:0;transition:width .6s}
+.rank-next{color:var(--mute);font-size:14px;margin-top:6px}
+h3.sub{font-size:22px;margin:22px 0 8px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.badge{background:var(--card);padding:10px;border-radius:6px;display:flex;gap:10px;align-items:flex-start}
+.badge .medal{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:#1a0d16;font:800 16px "Barlow Condensed",sans-serif}
+.badge.locked{opacity:.5}
+.badge.locked .medal{background:#ffffff22;color:var(--mute)}
+.badge b{display:block;font-size:15px}
+.badge small{color:var(--mute);font-size:13px;line-height:1.3;display:block}
+.themes{display:flex;flex-wrap:wrap;gap:8px}
+.themes button{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.themes button.on{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.themes button:disabled{opacity:.45;cursor:not-allowed}
+.themes .sw{width:22px;height:22px;border-radius:50%;flex:none}
+.board{margin:0;padding-left:22px}
+.board li{padding:4px 0;font-size:17px}
+.board b{color:var(--pinksoft)}
+.win-rank{margin-top:8px;font:800 24px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;background:var(--pink);display:inline-block;padding:2px 12px}
+.push-state{color:var(--mute);font-size:14px;margin:6px 0 0}
+
+/* unlockable themes */
+:root[data-skin=sunset]{--navy:#2a1530;--card:#3a1e40;--card2:#4a2652;--pink:#ff7a45;--pinksoft:#ffc2a1;--mapf:grayscale(1) sepia(.5) hue-rotate(300deg) saturate(1.6) brightness(1.02)}
+:root[data-skin=mint]{--navy:#10262a;--card:#17363a;--card2:#1f474c;--pink:#3ee6b0;--pinksoft:#a9f5dc;--mapf:grayscale(1) sepia(.4) hue-rotate(120deg) saturate(1.4) brightness(1.02)}
+:root[data-skin=royal]{--navy:#1d1240;--card:#2a1b5c;--card2:#362471;--pink:#b18cff;--pinksoft:#dccbff;--mapf:grayscale(1) sepia(.4) hue-rotate(225deg) saturate(1.8) brightness(1)}
+:root[data-skin=neon]{--navy:#0c0c14;--card:#17172a;--card2:#22223b;--pink:#c6ff3d;--pinksoft:#e6ff9e;--mapf:grayscale(1) invert(.9) sepia(.3) hue-rotate(180deg) saturate(1.2) brightness(.95)}
