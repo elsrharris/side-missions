@@ -86,9 +86,9 @@ async function seedDemo() {
 
 /* ---------- map ---------- */
 function tileLayer() {
-  return L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 20,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   });
 }
 function initMap() {
@@ -108,7 +108,7 @@ function pinIcon(m, sel) {
   });
 }
 function drawMarkers() {
-  const open = missions.filter(m => m.status !== 'done' && isFinite(m.lat) && isFinite(m.lng));
+  const open = missions.filter(m => m.status !== 'done' && Number.isFinite(m.lat) && Number.isFinite(m.lng));
   const ids = new Set(open.map(m => m.id));
   for (const [id, mk] of markers) if (!ids.has(id)) { mk.remove(); markers.delete(id); }
   for (const m of open) {
@@ -119,7 +119,7 @@ function drawMarkers() {
   }
 }
 function fitAll() {
-  const pts = missions.filter(m => m.status !== 'done' && isFinite(m.lat)).map(m => [m.lat, m.lng]);
+  const pts = missions.filter(m => m.status !== 'done' && Number.isFinite(m.lat)).map(m => [m.lat, m.lng]);
   if (myPos) pts.push(myPos);
   const wide = window.innerWidth >= 900;
   if (pts.length > 1) map.fitBounds(pts, { paddingTopLeft: [wide ? 440 : 40, 90], paddingBottomRight: [40, wide ? 40 : window.innerHeight * 0.48], maxZoom: 16 });
@@ -139,12 +139,8 @@ function watchLocation() {
   }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
 }
 function distance(m) {
-  if (!myPos || !isFinite(m.lat)) return '';
-  const R = 3958.8, rad = x => x * Math.PI / 180;
-  const dLa = rad(m.lat - myPos[0]), dLn = rad(m.lng - myPos[1]);
-  const a = Math.sin(dLa / 2) ** 2 + Math.cos(rad(myPos[0])) * Math.cos(rad(m.lat)) * Math.sin(dLn / 2) ** 2;
-  const mi = 2 * R * Math.asin(Math.sqrt(a));
-  return mi < 10 ? mi.toFixed(2) + ' mi' : Math.round(mi) + ' mi';
+  if (!myPos || !Number.isFinite(m.lat)) return '';
+  return fmtMi(distMi(myPos, [m.lat, m.lng]));
 }
 
 /* ---------- missions ---------- */
@@ -178,10 +174,10 @@ function cardHTML(m, opts = {}) {
 }
 function actions(m, mine) {
   if (m.id !== selected) return '';
-  const nav = isFinite(m.lat) && m.status !== 'done'
+  const nav = Number.isFinite(m.lat) && m.status !== 'done'
     ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}">Directions</a>` : '';
   if (m.status === 'done') return mine ? `<button class="btn" data-act="reopen">Reopen</button><button class="btn ghost" data-act="del">Delete</button>` : '';
-  return `${nav}${!mine ? '<button class="btn primary" data-act="done">Mission complete</button>' : ''}${mine ? '<button class="btn ghost" data-act="del">Cancel mission</button>' : ''}`;
+  return `${nav}${!mine ? '<button class="btn primary" data-act="done">Mission complete</button>' : ''}${mine ? '<button class="btn" data-act="edit">Edit</button><button class="btn ghost" data-act="del">Cancel mission</button>' : ''}`;
 }
 
 function render() {
@@ -201,7 +197,7 @@ function select(id, fromMap) {
   const m = missions.find(x => x.id === id);
   if (m && m.status === 'done' && tab !== 'done') tab = 'done';
   render();
-  if (m && selected && isFinite(m.lat)) map.flyTo([m.lat, m.lng], Math.max(map.getZoom(), 15), { duration: .6 });
+  if (m && selected && Number.isFinite(m.lat)) map.flyTo([m.lat, m.lng], Math.max(map.getZoom(), 15), { duration: .6 });
   const el = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
   if (el && fromMap) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -215,6 +211,8 @@ async function act(id, what, btn) {
       celebrate(m);
     } else if (what === 'reopen') {
       await store.update(id, { status: 'open', doneAt: null, doneBy: null });
+    } else if (what === 'edit') {
+      openNew(m);
     } else if (what === 'del') {
       if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Tap again to confirm'; return; }
       await store.remove(id); selected = null;
@@ -248,10 +246,15 @@ function showToastText(s) {
 }
 
 /* ---------- new mission form ---------- */
-let pickMap, pickMarker, pick = null, hearts = 3, icon = 'coffee';
+let pickMap, pickMarker, pick = null, hearts = 3, icon = 'coffee', editing = null;
 
-function openNew() {
-  $('#newForm').reset(); hearts = 3; icon = 'coffee'; pick = null;
+function openNew(m) {
+  m = m && m.id ? m : null;
+  editing = m ? m.id : null;
+  $('#newForm').reset(); hearts = m ? Number(m.hearts) || 3 : 3; icon = m ? m.icon || 'star' : 'coffee'; pick = null;
+  $('#newModal h2').textContent = m ? 'Edit mission' : 'New mission';
+  $('#fSend').textContent = m ? 'Save changes' : 'Send mission';
+  if (m) { $('#fTitle').value = m.title || ''; $('#fNote').value = m.note || ''; $('#fPlace').value = m.place || ''; }
   $('#hVal').textContent = hearts; $('#fErr').hidden = true; $('#fResults').hidden = true;
   $('#iconPick').innerHTML = Object.entries(ICONS).map(([k, p]) =>
     `<button type="button" data-icon="${k}" aria-label="${k}" class="${k === icon ? 'on' : ''}"><svg viewBox="0 0 24 24">${p}</svg></button>`).join('');
@@ -263,7 +266,10 @@ function openNew() {
     pickMap.on('click', e => setPick(e.latlng.lat, e.latlng.lng, null));
   } else pickMap.setView(c, 15);
   if (pickMarker) { pickMarker.remove(); pickMarker = null; }
-  setTimeout(() => pickMap.invalidateSize(), 50);
+  setTimeout(() => {
+    pickMap.invalidateSize();
+    if (m && Number.isFinite(m.lat) && m.lat !== null) { setPick(m.lat, m.lng, m.place || ' '); $('#fPlace').value = m.place || ''; }
+  }, 50);
   $('#fTitle').focus();
 }
 function setPick(lat, lng, label) {
@@ -282,12 +288,26 @@ function shortName(r) {
   return [first, road].filter(Boolean).join(', ') || String(r.display_name || '').split(',').slice(0, 2).join(',');
 }
 async function geocode(q) {
-  const u = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(q)}` +
-    (myPos ? `&viewbox=${myPos[1] - .3},${myPos[0] + .3},${myPos[1] + .3},${myPos[0] - .3}` : '');
-  const r = await fetch(u, { headers: { 'Accept-Language': navigator.language || 'en' } });
-  if (!r.ok) throw new Error('Search is busy, try again in a moment');
-  return r.json();
+  const c = myPos || (map && [map.getCenter().lat, map.getCenter().lng]);
+  const base = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`;
+  const get = async u => {
+    const r = await fetch(u, { headers: { 'Accept-Language': navigator.language || 'en' } });
+    if (!r.ok) throw new Error('Search is busy, try again in a moment');
+    return r.json();
+  };
+  // Look near you first (about 20 miles around), and only search everywhere if nothing is close.
+  let res = c ? await get(`${base}&bounded=1&viewbox=${c[1] - .35},${c[0] + .25},${c[1] + .35},${c[0] - .25}`) : [];
+  if (!res.length) res = await get(base);
+  if (c) res.sort((a, b) => distMi(c, [+a.lat, +a.lon]) - distMi(c, [+b.lat, +b.lon]));
+  return res;
 }
+function distMi(a, b) {
+  const R = 3958.8, rad = x => x * Math.PI / 180;
+  const dLa = rad(b[0] - a[0]), dLn = rad(b[1] - a[1]);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtMi = mi => mi < 10 ? mi.toFixed(2) + ' mi' : Math.round(mi).toLocaleString() + ' mi';
 async function reverseGeocode(lat, lng) {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat}&lon=${lng}`);
@@ -302,7 +322,8 @@ async function runSearch() {
   try {
     const res = await geocode(q);
     if (!res.length) { ul.innerHTML = '<li>No places found. Try another name, or tap the map.</li>'; return; }
-    ul.innerHTML = res.map((r, i) => `<li data-i="${i}">${esc(r.display_name)}</li>`).join('');
+    const c = myPos || [map.getCenter().lat, map.getCenter().lng];
+    ul.innerHTML = res.map((r, i) => `<li data-i="${i}"><b>${esc(fmtMi(distMi(c, [+r.lat, +r.lon])))}</b> · ${esc(r.display_name)}</li>`).join('');
     ul.onclick = e => {
       const li = e.target.closest('li[data-i]'); if (!li) return;
       const r = res[+li.dataset.i];
@@ -324,7 +345,8 @@ async function sendMission(e) {
   };
   $('#fSend').disabled = true;
   try {
-    await store.add(m);
+    if (editing) { const { from, status, ...patch } = m; await store.update(editing, patch); }
+    else await store.add(m);
     $('#newModal').hidden = true;
     tab = 'open'; setTab();
   } catch (err) {

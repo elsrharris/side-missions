@@ -41,7 +41,7 @@ label{display:block;font-weight:600;font-size:14px;color:var(--mute);margin:14px
 
 /* map */
 #map{position:fixed;inset:0;background:#c9cbe6}
-.leaflet-tile-pane{filter:saturate(.55) hue-rotate(205deg) brightness(.97) contrast(1.05)}
+.leaflet-tile-pane{filter:grayscale(1) sepia(.3) hue-rotate(200deg) saturate(1.8) brightness(1.03) contrast(.95)}
 .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
 .leaflet-control-zoom{display:none}
 
