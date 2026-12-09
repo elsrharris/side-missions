@@ -1,0 +1,19 @@
+name = "side-missions-push"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FIREBASE_API_KEY = "AIzaSyB7e304I3t5EOinKsfs0-dqFkj7fRkXAX4"
+FIREBASE_PROJECT = "side-missions-eed3e"
+ALLOWED_ORIGIN = "https://elsrharris.github.io"
+APP_URL = "https://elsrharris.github.io/side-missions/"
+VAPID_SUBJECT = "https://elsrharris.github.io/side-missions/"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "PushStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushStore"]

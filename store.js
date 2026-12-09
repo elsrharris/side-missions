@@ -33,7 +33,7 @@ async function firebaseStore(cfg, crew) {
         onErr
       );
     },
-    add: m => fs.addDoc(col, { ...m, createdAt: Date.now() }),
+    add: async m => (await fs.addDoc(col, { ...m, createdAt: Date.now() })).id,
     update: (id, patch) => fs.updateDoc(fs.doc(col, id), patch),
     remove: id => fs.deleteDoc(fs.doc(col, id)),
   };
@@ -55,7 +55,7 @@ function localStore(crew) {
   return {
     mode: 'local',
     subscribe(cb) { subs.add(cb); setTimeout(() => cb(read().sort((a, b) => b.createdAt - a.createdAt))); return () => subs.delete(cb); },
-    async add(m) { const list = read(); list.push({ ...m, id: Math.random().toString(36).slice(2, 10), createdAt: Date.now() }); write(list); },
+    async add(m) { const list = read(), id = Math.random().toString(36).slice(2, 10); list.push({ ...m, id, createdAt: Date.now() }); write(list); return id; },
     async update(id, patch) { write(read().map(m => m.id === id ? { ...m, ...patch } : m)); },
     async remove(id) { write(read().filter(m => m.id !== id)); },
     isEmpty: () => read().length === 0,

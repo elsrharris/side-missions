@@ -79,6 +79,7 @@ async function start() {
   });
   watchLocation();
   bindUI();
+  initPush();
 }
 
 const initial = n => (String(n || '?').trim()[0] || '?').toUpperCase();
@@ -362,7 +363,7 @@ async function sendMission(e) {
   $('#fSend').disabled = true;
   try {
     if (editing) { const { from, status, ...patch } = m; await store.update(editing, patch); }
-    else await store.add(m);
+    else notifyCrew(await store.add(m));
     $('#newModal').hidden = true;
     tab = 'open'; setTab();
   } catch (err) {
@@ -384,10 +385,72 @@ function renderRewards() {
     <span class="sw" style="background:linear-gradient(135deg,${t.sw[0]} 50%,${t.sw[1]} 50%)"></span>${esc(t.name)}${t.open ? '' : ` · ${t.at} ♥`}</button>`).join('');
   const lb = leaderboard(missions);
   $('#board').innerHTML = lb.length ? lb.map(([n, h]) => `<li>${esc(n)}: <b>${h} ♥</b></li>`).join('') : '<li>No missions completed yet.</li>';
-  renderPushBox();
 }
-function renderPushBox() {
-  $('#pushBox').innerHTML = '<p class="push-state">Phone notifications are coming soon. While the app is open, new missions pop up with a sound.</p>';
+/* ---------- push notifications ---------- */
+const pushUrl = () => window.PUSH_URL;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let swReg = null;
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const post = (path, body) => fetch(pushUrl() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+async function initPush() {
+  if ('serviceWorker' in navigator) {
+    try { swReg = await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn('service worker', e); }
+  }
+  const st = await pushState();
+  if (st === 'on') { // keep the server's copy fresh (name changes, new crew)
+    const sub = await swReg.pushManager.getSubscription();
+    post('/subscribe', { crew: profile.crew, name: profile.name, sub: sub.toJSON() }).catch(() => {});
+  }
+  $('#alertPill').hidden = !(st === 'off' || st === 'ios-install');
+}
+async function pushState() {
+  if (!pushUrl()) return 'not-ready';
+  if (isIOS && !standalone()) return 'ios-install';
+  if (!swReg || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return (await swReg.pushManager.getSubscription()) ? 'on' : 'off';
+}
+async function renderPushBox() {
+  const box = $('#pushBox'), st = await pushState();
+  const msg = {
+    'not-ready': 'Phone alerts are being set up. Until then, new missions pop up with a sound while the app is open.',
+    'ios-install': 'On iPhone, add the app to your Home Screen first: tap the Share button, then “Add to Home Screen”. Open Side Missions from the new icon and come back here.',
+    unsupported: "This browser can't show alerts. Try Chrome on Android, or Safari on iPhone after adding the app to your Home Screen.",
+    denied: 'Alerts are blocked for this app. Allow notifications for it in your phone’s settings, then come back here.',
+    off: 'Get a buzz on this phone whenever a new mission is sent to you.',
+    on: 'Alerts are on for this phone.',
+  }[st];
+  box.innerHTML = `<p class="push-state">${esc(msg)}</p>` +
+    (st === 'off' ? '<button class="btn primary wide" id="pushOn">Turn on mission alerts</button>' : '') +
+    (st === 'on' ? '<button class="btn ghost wide" id="pushOff">Turn off alerts on this phone</button>' : '');
+  $('#alertPill').hidden = !(st === 'off' || st === 'ios-install');
+  const on = $('#pushOn'), off = $('#pushOff');
+  if (on) on.onclick = async () => {
+    on.disabled = true; on.textContent = 'Turning on…';
+    try { await enablePush(); } catch (e) { console.error(e); box.insertAdjacentHTML('beforeend', `<p class="err">Couldn't turn on alerts: ${esc(e.message)}</p>`); return; }
+    renderPushBox();
+  };
+  if (off) off.onclick = async () => { off.disabled = true; await disablePush().catch(() => {}); renderPushBox(); };
+}
+async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return;
+  const { publicKey } = await (await fetch(pushUrl() + '/vapid')).json();
+  const sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(publicKey) });
+  const r = await post('/subscribe', { crew: profile.crew, name: profile.name, sub: sub.toJSON() });
+  if (!r.ok) throw new Error('the alert server said no');
+}
+async function disablePush() {
+  const sub = swReg && await swReg.pushManager.getSubscription();
+  if (!sub) return;
+  await post('/unsubscribe', { crew: profile.crew, endpoint: sub.endpoint }).catch(() => {});
+  await sub.unsubscribe();
+}
+function notifyCrew(missionId) {
+  if (store.mode !== 'firebase' || !pushUrl() || !missionId) return;
+  post('/notify', { crew: profile.crew, missionId }).catch(() => {});
 }
 
 /* ---------- UI wiring ---------- */
@@ -403,6 +466,7 @@ function bindUI() {
     if (card) select(card.dataset.id);
   };
   $('#newBtn').onclick = openNew;
+  $('#alertPill').onclick = () => $('#meBtn').click();
   $('#heartsBtn').onclick = () => { renderRewards(); $('#rewardsModal').hidden = false; };
   $('#themes').onclick = e => {
     const b = e.target.closest('[data-skin]'); if (!b || b.disabled) return;
@@ -429,6 +493,7 @@ function bindUI() {
   $('#meBtn').onclick = () => {
     $('#crewCode').textContent = profile.crew;
     $('#meName').value = profile.name;
+    renderPushBox();
     $('#meModal').hidden = false;
   };
   $('#copyInvite').onclick = async () => {
@@ -439,12 +504,12 @@ function bindUI() {
   };
   $('#saveName').onclick = () => {
     const n = $('#meName').value.trim(); if (!n) return;
-    saveProfile({ ...profile, name: n }); $('#meBtn').textContent = initial(n); $('#meModal').hidden = true; render();
+    saveProfile({ ...profile, name: n }); $('#meBtn').textContent = initial(n); $('#meModal').hidden = true; render(); initPush();
   };
   $('#leaveCrew').onclick = e => {
     const b = e.currentTarget;
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (missions stay in the crew)'; return; }
-    localStorage.removeItem(PROFILE_KEY); location.reload();
+    disablePush().catch(() => {}).finally(() => { localStorage.removeItem(PROFILE_KEY); location.reload(); });
   };
 }
 

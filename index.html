@@ -45,6 +45,7 @@
     <button id="meBtn" class="avatar" aria-label="Profile and crew settings">?</button>
   </header>
 
+  <button id="alertPill" class="alert-pill" hidden>Turn on mission alerts</button>
   <div id="demoBanner" class="banner" hidden>Demo mode: missions are saved on this device only. Add your Firebase config to share them.</div>
 
   <section class="sheet" id="sheet">
@@ -93,6 +94,8 @@
     <p>Share this code (or the invite link) with the person you're sending missions to. Anyone with it can see and add missions in your crew.</p>
     <div class="code" id="crewCode"></div>
     <button class="btn wide" id="copyInvite">Copy invite link</button>
+    <h3 class="sub">Mission alerts</h3>
+    <div id="pushBox"></div>
     <label for="meName">Your name</label>
     <input id="meName" maxlength="20">
     <button class="btn primary wide" id="saveName">Save name</button>
@@ -117,8 +120,6 @@
     <div id="themes" class="themes"></div>
     <h3 class="sub">Crew scoreboard</h3>
     <ol id="board" class="board"></ol>
-    <h3 class="sub">Notifications</h3>
-    <div id="pushBox"></div>
   </div>
 </div>
 
@@ -134,6 +135,7 @@
 
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="firebase-config.js"></script>
+<script src="push-config.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

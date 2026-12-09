@@ -182,3 +182,5 @@ h3.sub{font-size:22px;margin:22px 0 8px}
 :root[data-skin=mint]{--navy:#10262a;--card:#17363a;--card2:#1f474c;--pink:#3ee6b0;--pinksoft:#a9f5dc;--mapf:grayscale(1) sepia(.4) hue-rotate(120deg) saturate(1.4) brightness(1.02)}
 :root[data-skin=royal]{--navy:#1d1240;--card:#2a1b5c;--card2:#362471;--pink:#b18cff;--pinksoft:#dccbff;--mapf:grayscale(1) sepia(.4) hue-rotate(225deg) saturate(1.8) brightness(1)}
 :root[data-skin=neon]{--navy:#0c0c14;--card:#17172a;--card2:#22223b;--pink:#c6ff3d;--pinksoft:#e6ff9e;--mapf:grayscale(1) invert(.9) sepia(.3) hue-rotate(180deg) saturate(1.2) brightness(.95)}
+.alert-pill{position:fixed;top:calc(64px + var(--safe-t));right:10px;z-index:501;border:0;border-radius:999px;background:var(--pink);color:#1a0d16;font-weight:700;padding:8px 14px;min-height:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.alert-pill:not([hidden])+.banner{top:calc(112px + var(--safe-t))}
