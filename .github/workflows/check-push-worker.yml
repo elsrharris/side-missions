@@ -1,0 +1,22 @@
+name: Check push notification server
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping the push server
+        run: |
+          set -e
+          URL=$(grep -oE 'https://[^"]+' push-config.js)
+          echo "Server: $URL"
+          curl -fsS "$URL/vapid" | tee /tmp/v.json; echo
+          grep -q '"publicKey":"B' /tmp/v.json
+          curl -fsS -o /dev/null -D - -X OPTIONS "$URL/subscribe" -H "Origin: https://elsrharris.github.io" | grep -i "access-control-allow-origin: https://elsrharris.github.io"
+          # A made-up mission: the server should sign in to Firebase, look it up, and say it isn't there.
+          curl -fsS -X POST "$URL/notify" -H 'Content-Type: application/json' -d '{"crew":"CHECK0001","missionId":"doesnotexist"}' | tee /tmp/n.json; echo
+          grep -q 'mission not found' /tmp/n.json
+          echo "All good."
