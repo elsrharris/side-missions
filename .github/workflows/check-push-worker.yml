@@ -20,3 +20,8 @@ jobs:
           curl -fsS -X POST "$URL/notify" -H 'Content-Type: application/json' -d '{"crew":"CHECK0001","missionId":"doesnotexist"}' | tee /tmp/n.json; echo
           grep -q 'mission not found' /tmp/n.json
           echo "All good."
+      - name: Show subscriptions and recent alerts
+        if: always()
+        run: |
+          URL=$(grep -oE 'https://[^"]+' push-config.js)
+          curl -fsS "$URL/status" | python3 -m json.tool

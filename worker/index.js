@@ -69,16 +69,34 @@ export class PushStore extends DurableObject {
     return j.idToken;
   }
 
+  async log(crew, entry) {
+    const k = `log:${crew}`, l = (await this.ctx.storage.get(k)) || [];
+    l.unshift({ at: new Date().toISOString(), ...entry });
+    await this.ctx.storage.put(k, l.slice(0, 15));
+  }
+  async status() {
+    const subs = await this.ctx.storage.list({ prefix: 'sub:' });
+    const crews = {};
+    const tag = c => c.slice(0, 3) + '…';
+    for (const [k, s] of subs) {
+      const c = k.split(':')[1];
+      (crews[tag(c)] ||= { subs: [], log: [] }).subs.push({ name: s.name, push: new URL(s.sub.endpoint).host, at: new Date(s.at).toISOString() });
+    }
+    for (const [k, l] of await this.ctx.storage.list({ prefix: 'log:' })) (crews[tag(k.slice(4))] ||= { subs: [], log: [] }).log = l;
+    return crews;
+  }
+
   async notify(crew, missionId) {
     const sentKey = `sent:${crew}:${missionId}`;
     if (await this.ctx.storage.get(sentKey)) return { sent: 0, reason: 'already sent' };
+    const fail = async reason => { await this.log(crew, { missionId, reason }); return { sent: 0, reason }; };
     const url = `https://firestore.googleapis.com/v1/projects/${this.env.FIREBASE_PROJECT}/databases/(default)/documents/crews/${encodeURIComponent(crew)}/missions/${encodeURIComponent(missionId)}`;
     const r = await fetch(url, { headers: { Authorization: `Bearer ${await this.firebaseToken()}` } });
-    if (!r.ok) return { sent: 0, reason: 'mission not found' };
+    if (!r.ok) return fail('mission not found');
     const f = (await r.json()).fields || {};
     const val = k => f[k] ? (f[k].stringValue ?? f[k].integerValue ?? f[k].doubleValue ?? '') : '';
     const createdAt = Number(val('createdAt'));
-    if (!createdAt || Date.now() - createdAt > 15 * 60e3) return { sent: 0, reason: 'too old' };
+    if (!createdAt || Date.now() - createdAt > 15 * 60e3) return fail('too old');
     await this.ctx.storage.put(sentKey, Date.now());
 
     const from = String(val('from')), hearts = Number(val('hearts')) || 1;
@@ -90,8 +108,9 @@ export class PushStore extends DurableObject {
     const keys = await this.vapid();
     const subs = await this.ctx.storage.list({ prefix: `sub:${crew}:` });
     let sent = 0;
+    const results = [];
     for (const [k, s] of subs) {
-      if (s.name === from) continue;
+      if (s.name === from) { results.push({ name: s.name, skipped: 'sender' }); continue; }
       try {
         const body = await encryptPayload(payload, s.sub.keys.p256dh, s.sub.keys.auth);
         const res = await fetch(s.sub.endpoint, {
@@ -101,10 +120,12 @@ export class PushStore extends DurableObject {
             'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',
           },
         });
+        results.push({ name: s.name, status: res.status, detail: res.ok ? '' : (await res.text()).slice(0, 200) });
         if (res.status === 404 || res.status === 410) await this.ctx.storage.delete(k);
         else if (res.ok) sent++;
-      } catch (e) { console.log('push failed', e.message); }
+      } catch (e) { results.push({ name: s.name, error: e.message }); }
     }
+    await this.log(crew, { missionId, from, results });
     return { sent };
   }
 }
@@ -123,6 +144,7 @@ export default {
     const { pathname } = new URL(req.url);
     const store = env.STORE.get(env.STORE.idFromName('main'));
     try {
+      if (req.method === 'GET' && pathname === '/status') return json(env, await store.status());
       if (req.method === 'GET' && pathname === '/vapid') return json(env, { publicKey: await store.publicKey() });
       if (req.method !== 'POST') return json(env, { error: 'not found' }, 404);
       const b = await req.json();
