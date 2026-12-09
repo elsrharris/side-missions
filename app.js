@@ -387,7 +387,7 @@ function renderRewards() {
   $('#board').innerHTML = lb.length ? lb.map(([n, h]) => `<li>${esc(n)}: <b>${h} ♥</b></li>`).join('') : '<li>No missions completed yet.</li>';
 }
 /* ---------- push notifications ---------- */
-const pushUrl = () => window.PUSH_URL;
+const pushUrl = () => window.PUSH_URL || 'https://side-missions-push.elsrharris.workers.dev';
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let swReg = null;
@@ -512,5 +512,20 @@ function bindUI() {
     disablePush().catch(() => {}).finally(() => { localStorage.removeItem(PROFILE_KEY); location.reload(); });
   };
 }
+
+/* ---------- stay up to date ----------
+   A Home Screen app can stay open in the background for days, running old code.
+   When it comes back to the front, check whether the app has changed and reload if so. */
+const appHash = async () => {
+  try { const t = await (await fetch('app.js', { cache: 'no-store' })).text(); return t.length + ':' + t.slice(-200); } catch { return null; }
+};
+let loadedHash = null, hiddenAt = 0;
+appHash().then(h => loadedHash = h);
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (Date.now() - hiddenAt < 30e3 || !loadedHash) return;
+  const h = await appHash();
+  if (h && h !== loadedHash && $('#newModal').hidden) location.reload();
+});
 
 if (profile && profile.name && profile.crew) start(); else showSetup();
