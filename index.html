@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Side Missions</title>
+<meta name="description" content="Send real-life missions with a map pin and heart rewards. Complete them to earn hearts.">
+<meta name="theme-color" content="#16172e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- First run: name + crew -->
+<section id="setup" class="screen" hidden>
+  <div class="setup-card">
+    <div class="logo"><svg viewBox="0 0 40 50" aria-hidden="true"><path class="pin-body" d="M20 48S4 30 4 18a16 16 0 0 1 32 0c0 12-16 30-16 30z"/><path class="pin-heart" d="M20 27s-7-4.2-8.6-8.2A4.3 4.3 0 0 1 20 15.6a4.3 4.3 0 0 1 8.6 3.2C27 22.8 20 27 20 27z"/></svg></div>
+    <h1>Side Missions</h1>
+    <p class="lede">Turn everyday errands into missions. Drop a pin, set a heart reward, send it.</p>
+    <form id="setupForm" autocomplete="off">
+      <label for="setupName">Your name</label>
+      <input id="setupName" maxlength="20" required placeholder="e.g. Els">
+      <label for="setupCrew">Crew code <span class="hint">(leave empty to start a new crew)</span></label>
+      <input id="setupCrew" maxlength="12" placeholder="e.g. K7Q2MX9P" autocapitalize="characters">
+      <button class="btn primary" type="submit">Let's go</button>
+    </form>
+  </div>
+</section>
+
+<!-- Main app -->
+<main id="app" hidden>
+  <div id="map" aria-label="Mission map"></div>
+
+  <header class="topbar">
+    <div class="brand">Side Missions</div>
+    <div class="hearts" title="Hearts you've earned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><b id="heartCount">0</b></div>
+    <button id="meBtn" class="avatar" aria-label="Profile and crew settings">?</button>
+  </header>
+
+  <div id="demoBanner" class="banner" hidden>Demo mode: missions are saved on this device only. Add your Firebase config to share them.</div>
+
+  <section class="sheet" id="sheet">
+    <div class="sheet-head">
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab on" data-tab="open">Active <span id="cntOpen">0</span></button>
+        <button role="tab" class="tab" data-tab="done">Done <span id="cntDone">0</span></button>
+      </div>
+      <button id="newBtn" class="btn primary small">+ New mission</button>
+    </div>
+    <div id="list" class="list"></div>
+  </section>
+
+  <button id="locBtn" class="fab-loc" aria-label="Centre on me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5" fill="none"/></svg></button>
+</main>
+
+<!-- Incoming mission toast -->
+<div id="toast" class="toast" hidden></div>
+
+<!-- New mission form -->
+<div id="newModal" class="modal" hidden>
+  <form id="newForm" class="modal-card" autocomplete="off">
+    <div class="modal-head"><h2>New mission</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <label for="fTitle">Mission</label>
+    <input id="fTitle" maxlength="40" required placeholder="Bring her coffee">
+    <label for="fNote">Message</label>
+    <textarea id="fNote" maxlength="140" rows="2" placeholder="Iced americano please. I'm so sleepy"></textarea>
+    <label>Icon</label>
+    <div id="iconPick" class="icon-pick"></div>
+    <label>Heart reward</label>
+    <div class="stepper"><button type="button" id="hMinus" aria-label="Fewer hearts">−</button><output id="hVal">3</output><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2A5.2 5.2 0 0 1 12 6.2a5.2 5.2 0 0 1 9.6 5.6C19.5 16.4 12 21 12 21z"/></svg><button type="button" id="hPlus" aria-label="More hearts">+</button></div>
+    <label for="fSearch">Location <span class="hint">(search, or tap the map)</span></label>
+    <div class="search-row"><input id="fSearch" placeholder="Hudson Street, a shop name, a postcode…"><button type="button" id="fFind" class="btn small">Find</button></div>
+    <ul id="fResults" class="results" hidden></ul>
+    <div id="pickMap" class="pick-map"></div>
+    <div class="place-row"><input id="fPlace" maxlength="60" placeholder="Place name shown on the mission"><button type="button" id="fClear" class="btn small ghost">No location</button></div>
+    <p id="fErr" class="err" hidden></p>
+    <button class="btn primary wide" type="submit" id="fSend">Send mission</button>
+  </form>
+</div>
+
+<!-- Settings -->
+<div id="meModal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Your crew</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <p>Share this code (or the invite link) with the person you're sending missions to. Anyone with it can see and add missions in your crew.</p>
+    <div class="code" id="crewCode"></div>
+    <button class="btn wide" id="copyInvite">Copy invite link</button>
+    <label for="meName">Your name</label>
+    <input id="meName" maxlength="20">
+    <button class="btn primary wide" id="saveName">Save name</button>
+    <button class="btn ghost wide" id="leaveCrew">Leave this crew</button>
+  </div>
+</div>
+
+<!-- Mission complete -->
+<div id="win" class="win" hidden>
+  <div class="win-inner">
+    <div class="win-title">Mission complete</div>
+    <div class="win-sub" id="winSub"></div>
+    <div class="win-hearts" id="winHearts"></div>
+  </div>
+</div>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="firebase-config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

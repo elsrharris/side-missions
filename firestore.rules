@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each crew is a private space, reachable only by people who know its code.
+    match /crews/{crew}/missions/{missionId} {
+      allow read: if request.auth != null && crew.size() >= 6;
+      allow create, update: if request.auth != null && crew.size() >= 6
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 40
+        && request.resource.data.hearts is int
+        && request.resource.data.hearts >= 1 && request.resource.data.hearts <= 99;
+      allow delete: if request.auth != null && crew.size() >= 6;
+    }
+  }
+}
